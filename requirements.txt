@@ -1,0 +1,13 @@
+numpy
+opencv-python
+scipy
+scikit-image
+matplotlib
+pillow
+tifffile
+flask
+torch
+torchvision
+# необязательно (без них отчёты PDF и Excel собираются запасным способом):
+# reportlab
+# openpyxl

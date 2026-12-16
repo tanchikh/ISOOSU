@@ -1,0 +1,146 @@
+[
+  {
+    "id": "AT_10260",
+    "country": "AT",
+    "fields": 9,
+    "gsd": 1.0
+  },
+  {
+    "id": "ES_552",
+    "country": "ES",
+    "fields": 3,
+    "gsd": 1.0
+  },
+  {
+    "id": "FR_19387",
+    "country": "FR",
+    "fields": 24,
+    "gsd": 1.0
+  },
+  {
+    "id": "LU_128",
+    "country": "LU",
+    "fields": 28,
+    "gsd": 1.0
+  },
+  {
+    "id": "NL_2882",
+    "country": "NL",
+    "fields": 24,
+    "gsd": 1.0
+  },
+  {
+    "id": "SE_22057",
+    "country": "SE",
+    "fields": 4,
+    "gsd": 1.0
+  },
+  {
+    "id": "SI_2322",
+    "country": "SI",
+    "fields": 28,
+    "gsd": 1.0
+  },
+  {
+    "id": "AT_6967",
+    "country": "AT",
+    "fields": 11,
+    "gsd": 1.0
+  },
+  {
+    "id": "ES_3453",
+    "country": "ES",
+    "fields": 8,
+    "gsd": 1.0
+  },
+  {
+    "id": "FR_41781",
+    "country": "FR",
+    "fields": 19,
+    "gsd": 1.0
+  },
+  {
+    "id": "NL_2496",
+    "country": "NL",
+    "fields": 12,
+    "gsd": 1.0
+  },
+  {
+    "id": "SE_27042",
+    "country": "SE",
+    "fields": 14,
+    "gsd": 1.0
+  },
+  {
+    "id": "SI_1971",
+    "country": "SI",
+    "fields": 22,
+    "gsd": 1.0
+  },
+  {
+    "id": "AT_6263",
+    "country": "AT",
+    "fields": 13,
+    "gsd": 1.0
+  },
+  {
+    "id": "ES_510",
+    "country": "ES",
+    "fields": 9,
+    "gsd": 1.0
+  },
+  {
+    "id": "FR_58026",
+    "country": "FR",
+    "fields": 3,
+    "gsd": 1.0
+  },
+  {
+    "id": "NL_1031",
+    "country": "NL",
+    "fields": 8,
+    "gsd": 1.0
+  },
+  {
+    "id": "SE_34396",
+    "country": "SE",
+    "fields": 3,
+    "gsd": 1.0
+  },
+  {
+    "id": "SI_451",
+    "country": "SI",
+    "fields": 36,
+    "gsd": 1.0
+  },
+  {
+    "id": "AT_8130",
+    "country": "AT",
+    "fields": 21,
+    "gsd": 1.0
+  },
+  {
+    "id": "ES_644",
+    "country": "ES",
+    "fields": 30,
+    "gsd": 1.0
+  },
+  {
+    "id": "FR_23951",
+    "country": "FR",
+    "fields": 15,
+    "gsd": 1.0
+  },
+  {
+    "id": "NL_4918",
+    "country": "NL",
+    "fields": 5,
+    "gsd": 1.0
+  },
+  {
+    "id": "SE_36705",
+    "country": "SE",
+    "fields": 9,
+    "gsd": 1.0
+  }
+]

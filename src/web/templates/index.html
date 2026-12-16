@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Поля по снимку: FB-UNet</title>
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f7a5c'/%3E%3Cpath d='M5 12h22M5 20h22M13 5v22M21 5v22' stroke='white' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+  <script>
+    // тема выбирается до отрисовки страницы, чтобы не было вспышки
+    try { var t = localStorage.getItem('theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="28" height="28" aria-hidden="true"><rect width="32" height="32" rx="7" fill="var(--accent)"/><path d="M5 12h22M5 20h22M13 5v22M21 5v22" stroke="#fff" stroke-width="2" fill="none"/></svg>
+    <div>
+      <h1>Поля по снимку</h1>
+      <p>Модель FB-UNet · площадь, периметр, схема и отчёт</p>
+    </div>
+  </div>
+  <div class="top-right">
+    <span class="device" id="device" title="На чём считаются модели"></span>
+    <button type="button" class="ghost" id="theme" aria-label="Переключить тему оформления" title="Тема: авто (как в браузере), светлая, тёмная">
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path id="theme-icon" d="M12 3a9 9 0 1 0 9 9c-5 0-9-4-9-9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+      <span id="theme-label">Авто</span>
+    </button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="panel" aria-label="Настройки">
+    <section class="card">
+      <h2><span class="num">1</span> Снимок</h2>
+      <label class="drop" id="drop" tabindex="0">
+        <input type="file" id="file" accept=".jpg,.jpeg,.jfif,.png,.tif,.tiff,.webp,.avif,.bmp" hidden>
+        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 20h14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <b>Перетащи снимок сюда</b>
+        <span>или нажми, чтобы выбрать. JPG, PNG, GeoTIFF, WebP, AVIF, BMP</span>
+      </label>
+      <label class="mask-pick" id="mask-pick" title="Разметка полей для этого снимка: PNG/TIFF, где 0 — не поле, 1, 2, 3… — номера полей (или каждое поле своим цветом)">
+        <input type="file" id="mask" accept=".png,.tif,.tiff" hidden>
+        <span id="mask-label">+ эталонная разметка (необязательно) — для подсчёта метрик</span>
+      </label>
+      <div class="picked" id="picked" hidden>
+        <img id="thumb" alt="">
+        <div><b id="picked-name"></b><span id="picked-info"></span></div>
+        <button type="button" class="ghost sm" id="picked-clear" aria-label="Убрать снимок">✕</button>
+      </div>
+      <div class="examples" id="examples-wrap" hidden>
+        <span class="mini-title">Примеры</span>
+        <div id="examples"></div>
+        <button type="button" class="ghost sm ex-more" id="ex-more" hidden></button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">2</span> Модель</h2>
+      <div class="note warn" id="demo-banner" hidden>Демо-режим: вместо нейросети работает простая подставная модель, результат не настоящий.</div>
+      <div class="note warn" id="models-empty" hidden></div>
+      <div id="models" class="models" role="radiogroup" aria-label="Модель"></div>
+      <p class="hint">Модели расположены от базовой U-Net до итоговой FB-UNet: каждая следующая добавляет один блок. IoU и BF1 — качество выделения полей на тестовых снимках, чем больше, тем лучше.</p>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">3</span> Масштаб снимка</h2>
+      <div class="gsd-row">
+        <label class="field">
+          <span>Метров в одном пикселе</span>
+          <input type="number" id="gsd" step="0.001" min="0.001" max="1000" value="1" inputmode="decimal">
+        </label>
+        <span class="badge" id="gsd-badge">не задан</span>
+      </div>
+      <p class="hint" id="gsd-hint">Модель училась на снимках 1 м/пикс., поэтому любой снимок перед обработкой приводится к этому масштабу. От масштаба зависят и границы, и площади. Для GeoTIFF и примеров он известен.</p>
+      <div class="btn-row">
+        <button type="button" class="ghost sm" id="btn-line" disabled>По отрезку на снимке</button>
+        <button type="button" class="ghost sm" id="btn-width" disabled>По ширине снимка</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2><span class="num">4</span> Параметры</h2>
+
+      <details class="group" open>
+        <summary>Фильтры <small>меняются сразу, без повторной обработки</small></summary>
+        <label class="field"><span>Минимальная площадь поля, м²</span>
+          <input type="number" id="f-min-area" min="0" step="50" value="500" data-filter>
+        </label>
+        <label class="field"><span>Максимальная площадь, м² <i>(0 — без ограничения)</i></span>
+          <input type="number" id="f-max-area" min="0" step="1000" value="0" data-filter>
+        </label>
+        <label class="field"><span>Минимальная ширина, м <i>(убирает дороги и тропинки)</i></span>
+          <input type="number" id="f-min-width" min="0" step="1" value="0" data-filter>
+        </label>
+        <label class="field"><span>Упрощение контуров, пикс.</span>
+          <input type="range" id="f-simplify" min="0" max="6" step="0.5" value="1" data-filter>
+          <output id="o-simplify">1</output>
+        </label>
+        <label class="field"><span>Нумерация полей</span>
+          <select id="f-order" data-filter>
+            <option value="area">по убыванию площади</option>
+            <option value="reading">сверху вниз, слева направо</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="f-border" data-filter> Убирать поля, обрезанные краем кадра</label>
+      </details>
+
+      <details class="group">
+        <summary>Обнаружение <small>нужна повторная обработка</small></summary>
+        <label class="field"><span>Порог «поле»</span>
+          <input type="number" id="p-ethr" min="0.05" max="0.95" step="0.05" placeholder="как при обучении" data-model-param>
+        </label>
+        <label class="field" id="bthr-wrap"><span>Порог «межа»</span>
+          <input type="number" id="p-bthr" min="0.05" max="0.95" step="0.05" placeholder="как при обучении" data-model-param>
+        </label>
+        <p class="hint">Пусто — пороги, подобранные при обучении на проверочной выборке. Ниже порог «межа» — больше разделённых полей, но и больше лишних границ. Выше порог «поле» — меньше ложных полей, но края уже.</p>
+        <label class="field"><span>Предел размера снимка для модели</span>
+          <select id="p-maxside" data-model-param>
+            <option value="1024">1024 пикс. (быстро)</option>
+            <option value="2048" selected>2048 пикс. (рекомендуется)</option>
+            <option value="3072">3072 пикс.</option>
+            <option value="4096">4096 пикс. (медленно)</option>
+          </select>
+        </label>
+        <p class="hint">Длинная сторона после приведения к 1 м/пикс. Если снимок больше, он уменьшается — тогда узкие межи могут пропасть.</p>
+        <label class="field"><span>Перекрытие кусков 512×512</span>
+          <input type="range" id="p-overlap" min="0" max="0.5" step="0.05" value="0.25" data-model-param>
+          <output id="o-overlap">25%</output>
+        </label>
+      </details>
+
+      <details class="group">
+        <summary>Подписи на схеме</summary>
+        <label class="check"><input type="checkbox" id="d-num" checked> Номер поля</label>
+        <label class="check"><input type="checkbox" id="d-area" checked> Площадь</label>
+        <label class="check"><input type="checkbox" id="d-perim"> Периметр</label>
+        <label class="check"><input type="checkbox" id="d-all"> Подписывать и мелкие поля</label>
+        <label class="field"><span>Размер подписей</span>
+          <input type="range" id="d-size" min="50" max="250" step="10" value="100">
+          <output id="o-size">100%</output>
+        </label>
+        <label class="field"><span>Единицы площади</span>
+          <select id="d-unit"><option value="ga">гектары (га)</option><option value="m2">кв. метры (м²)</option></select>
+        </label>
+      </details>
+    </section>
+
+    <button type="button" class="primary big" id="run" disabled>Обработать снимок<small id="run-model"></small></button>
+    <div class="status" id="status" role="status" aria-live="polite" hidden>
+      <div class="bar"><i id="bar"></i></div>
+      <span id="status-text"></span>
+    </div>
+  </aside>
+
+  <section class="work">
+    <div class="placeholder" id="placeholder">
+      <svg viewBox="0 0 200 130" width="220" aria-hidden="true">
+        <rect x="6" y="6" width="188" height="118" rx="8" fill="none" stroke="var(--line)" stroke-width="2"/>
+        <path d="M6 48h110l30-42M116 48v76M116 88h78M30 48v76" fill="none" stroke="var(--muted)" stroke-width="2" stroke-dasharray="5 4"/>
+        <text x="62" y="30" font-size="13" fill="var(--muted)" text-anchor="middle">№1 · 4,2 га</text>
+        <text x="156" y="108" font-size="13" fill="var(--muted)" text-anchor="middle">№3 · 1,8 га</text>
+      </svg>
+      <h2>Загрузи снимок и нажми «Обработать»</h2>
+      <p>Здесь появятся контуры полей, схема с площадью и периметром и кнопки отчётов.</p>
+    </div>
+
+    <div id="output" hidden>
+      <div class="notes" id="notes"></div>
+      <div class="note rerun" id="rerun-note" hidden>Масштаб изменён: площади и периметры уже пересчитаны. Но модель находила границы при прежнем масштабе — чтобы границы тоже обновились, обработай снимок заново.
+        <button type="button" class="primary sm" id="rerun-btn">Обработать заново</button></div>
+
+      <div class="toolbar">
+        <div class="tabs" role="tablist" id="tabs">
+          <button type="button" role="tab" data-view="lines" title="Межи и края полей жёлтыми линиями прямо на фото">Межи на фото</button>
+          <button type="button" role="tab" data-view="photo" class="on" title="Поля своим цветом с номерами и площадью; можно щёлкнуть по полю">Поля с номерами</button>
+          <button type="button" role="tab" data-view="scheme" title="Схема участков с цифрами, как в отчёте">Схема</button>
+          <button type="button" role="tab" data-view="boundary" title="Карта вероятности межи: что «видит» голова границ">Что видит сеть</button>
+          <button type="button" role="tab" data-view="gt" title="Эталонная разметка (белые линии)">Эталон</button>
+          <button type="button" role="tab" data-view="errors" title="Сравнение с эталоном: верно, лишнее, пропущенное">Карта ошибок</button>
+          <button type="button" role="tab" data-view="orig" title="Снимок без разметки">Исходное фото</button>
+        </div>
+        <label class="toggle" title="Двигай шторку мышкой: слева — результат, справа — исходное фото">
+          <input type="checkbox" id="compare"> Шторка «до / после»
+        </label>
+        <label class="inline" id="opacity-wrap" title="Прозрачность фото под схемой">
+          <span>Фото</span><input type="range" id="d-opacity" min="0" max="100" value="0"><output id="o-opacity">0%</output>
+        </label>
+        <div class="zoom">
+          <button type="button" class="ghost sm" id="z-out" aria-label="Уменьшить">−</button>
+          <button type="button" class="ghost sm" id="z-fit" aria-label="Показать целиком">⤢</button>
+          <button type="button" class="ghost sm" id="z-in" aria-label="Увеличить">+</button>
+        </div>
+      </div>
+
+      <div class="viewer" id="viewer" tabindex="0" aria-label="Снимок с контурами. Колесо мыши — масштаб, перетаскивание — сдвиг">
+        <div class="stage" id="stage">
+          <img id="photo" alt="Снимок" draggable="false">
+          <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+          <img id="cmp" alt="" draggable="false" hidden>
+        </div>
+        <div class="handle" id="handle" hidden><span></span></div>
+        <span class="corner left" id="corner-left" hidden>результат</span>
+        <span class="corner right" id="corner-right" hidden>исходное фото</span>
+        <div class="calib-hint" id="calib-hint" hidden></div>
+        <div class="tip" id="tip" hidden></div>
+        <div class="viewer-help">Колесо — масштаб, перетаскивание — сдвиг, щелчок по полю — выбрать</div>
+      </div>
+
+      <div class="legend" id="legend-lines" hidden><i style="background:#ffd700"></i> межи и края полей, найденные моделью</div>
+      <div class="legend" id="legend-boundary" hidden><i class="grad"></i> вероятность межи: тёмное — точно не межа, светло-жёлтое — точно межа</div>
+      <div class="legend" id="legend-gt" hidden><i style="background:#fff;border:1px solid #888"></i> межи по эталонной разметке</div>
+      <div class="legend" id="legend-errors" hidden>
+        <i style="background:#3cc85a"></i> верно найденное поле <i style="background:#e63c3c"></i> лишнее
+        <i style="background:#3c78f0"></i> пропущенное <i style="background:#fff;border:1px solid #888"></i> эталонные межи
+        <i style="background:#ffd700"></i> найденные межи
+      </div>
+
+      <div class="kpis" id="kpis"></div>
+
+      <div class="card metrics-card" id="metrics-block" hidden>
+        <h3>Метрики по эталону <small id="metrics-sub"></small></h3>
+        <div class="metrics" id="metrics"></div>
+      </div>
+      <p class="hint" id="no-metrics" hidden>Эталонная разметка не загружена — метрики не считаются. Чтобы их увидеть, выбери пример из тестовой выборки или приложи разметку к своему снимку.</p>
+
+      <div class="table-bar">
+        <h3>Участки</h3>
+        <div class="table-actions">
+          <button type="button" class="ghost sm" id="t-all">Включить все</button>
+          <button type="button" class="ghost sm" id="t-none">Снять все</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table id="table">
+          <thead><tr>
+            <th class="c-ck"><span class="sr">Включить в отчёт</span></th>
+            <th data-sort="id">№</th><th>Название</th>
+            <th data-sort="area" class="r">Площадь</th><th data-sort="perim" class="r">Периметр</th>
+            <th data-sort="share" class="r">Доля</th><th data-sort="score" class="r" title="Уверенность модели: средняя вероятность «поле» внутри участка (1,00 — полностью уверена)">Увер.</th>
+            <th>Примечание</th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+          <tfoot id="tfoot"></tfoot>
+        </table>
+      </div>
+
+      <div class="export card">
+        <h3>Отчёт</h3>
+        <div class="meta-grid">
+          <label class="field"><span>Название объекта</span><input type="text" id="r-object" placeholder="Например: участок №4, КФХ «Заря»"></label>
+          <label class="field"><span>Исполнитель</span><input type="text" id="r-operator" placeholder="ФИО"></label>
+          <label class="field wide"><span>Комментарий к отчёту</span><textarea id="r-comment" rows="2" placeholder="Необязательно"></textarea></label>
+        </div>
+        <div class="btn-row exp">
+          <button type="button" class="primary" data-export="pdf">PDF для печати</button>
+          <button type="button" class="secondary" data-export="xlsx">Excel</button>
+          <button type="button" class="secondary" data-export="csv">CSV</button>
+          <button type="button" class="secondary" data-export="geojson">GeoJSON</button>
+          <span class="sep"></span>
+          <button type="button" class="ghost" id="x-svg">Схема SVG</button>
+          <button type="button" class="ghost" id="x-png">Схема PNG</button>
+          <button type="button" class="ghost" id="x-photo">Фото PNG</button>
+        </div>
+        <p class="hint">В PDF и Excel попадают только отмеченные участки, названия и примечания из таблицы.</p>
+      </div>
+    </div>
+    <section class="card ablation-card" id="ablation" hidden>
+      <h3>Сравнение моделей на тестовой выборке</h3>
+      <p class="hint" id="ablation-sub"></p>
+      <div class="table-wrap"><table class="ablation" id="ablation-table"></table></div>
+      <p class="hint">↑ — чем больше, тем лучше; ↓ — чем меньше, тем лучше. Лучшее значение в столбце выделено, выбранная модель отмечена.</p>
+    </section>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="dlg-form">
+    <h3 id="dlg-title"></h3>
+    <p id="dlg-text"></p>
+    <label class="field"><span id="dlg-label"></span><input type="number" id="dlg-input" step="any" min="0" required></label>
+    <div class="btn-row end">
+      <button type="button" class="ghost" id="dlg-cancel">Отмена</button>
+      <button type="submit" class="primary" id="dlg-ok">Применить</button>
+    </div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="alert" hidden></div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# Временные папки pip
+pip-*/
+
+# Обученные сети и архивы результатов — на Kaggle (ссылка в README)
+models/*.pt
+*.zip
+
+# Набор данных скачивается блокнотом обучения
+data/
+
+# Документация курсовой работы
+/docs/
+*.drawio
+*.drawio.*
+*.docx
+*.pdf
+results/web/
+notebooks/
